@@ -1,5 +1,6 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { withPwa } from '@vite-pwa/vitepress'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { compoundTerms, fuzzy, processTerm, splitIntoPage, patchSearchBox } from './search'
@@ -38,6 +39,19 @@ function recipeTexts(): string[] {
         .readdirSync(recipesDir)
         .filter((f) => f.endsWith('.md'))
         .map((f) => fs.readFileSync(path.join(recipesDir, f), 'utf8'))
+}
+
+// Footer: the commit this build is from, to tell which version a device runs
+// (the PWA keeps serving the old one until the update has taken over).
+function versionFooter(): string {
+    try {
+        const [hash, date] = execFileSync('git', ['log', '-1', '--format=%h %cs'], { encoding: 'utf8' }).trim().split(' ')
+        const [y, m, d] = date.split('-')
+        const link = `https://github.com/yvo-niedrich/family-recipes/commit/${hash}`
+        return `Version <a href="${link}" target="_blank" rel="noopener">${hash}</a> vom ${d}.${m}.${y}`
+    } catch {
+        return 'Version unbekannt'
+    }
 }
 
 export default withPwa(defineConfig({
@@ -81,6 +95,7 @@ export default withPwa(defineConfig({
             pattern: 'https://github.com/yvo-niedrich/family-recipes/edit/main/docs/:path',
             text: 'Rezept auf GitHub bearbeiten',
         },
+        footer: { message: versionFooter() },
 
         search: {
             provider: 'local',

@@ -207,3 +207,30 @@
         display: none;
     }
 }
+
+/* Version footer. VitePress hides the footer on pages with a sidebar (all of
+   ours), so show it and align it with the content like .VPContent.has-sidebar.
+   Selectors must outweigh VPFooter.vue's scoped `.VPFooter.has-sidebar[data-v-…]`. */
+.Layout .VPFooter.VPFooter.has-sidebar {
+    display: block;
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+
+.Layout .VPFooter .message {
+    font-size: 12px;
+    color: var(--vp-c-text-3);
+}
+
+@media (min-width: 960px) {
+    .Layout .VPFooter.VPFooter.has-sidebar {
+        padding-left: calc(var(--vp-sidebar-width) + 32px);
+    }
+}
+
+@media (min-width: 1440px) {
+    .Layout .VPFooter.VPFooter.has-sidebar {
+        padding-left: calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width) + 32px);
+        padding-right: calc((100vw - var(--vp-layout-max-width)) / 2);
+    }
+}

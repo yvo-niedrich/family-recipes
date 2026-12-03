@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fuzzy, processTerm } from '../docs/.vitepress/search'
+import { compoundTerms, fuzzy, processTerm } from '../docs/.vitepress/search'
 
 // VitePress ships processTerm to the browser via toString(); this is what runs there.
 const clientProcessTerm = new Function(`return ${processTerm.toString()}`)() as typeof processTerm
@@ -49,5 +49,24 @@ describe('fuzzy', () => {
         expect(fn(processTerm('Ziege')!)).toBe(false)
         expect(fn(processTerm('Reis')!)).toBe(false)
         expect(fn(processTerm('Kartofel')!)).toBeGreaterThan(0)
+    })
+})
+
+describe('compoundTerms', () => {
+    const indexTerm = compoundTerms(['Einen Kürbis würfeln, den Saft und die Form bereitstellen. Wasser ziehen lassen.'])
+
+    test('indexes the head noun of compound title words', () => {
+        expect(indexTerm('Ofenkürbis', 'title')).toEqual([processTerm('Ofenkürbis'), processTerm('Kürbis')])
+    })
+
+    test('does not split recipe text, short words, verbs or unknown endings', () => {
+        expect(indexTerm('Zitronensaft', 'text')).toBe(processTerm('Zitronensaft'))
+        expect(indexTerm('Kürbis', 'title')).toBe(processTerm('Kürbis'))
+        expect(indexTerm('wegziehen', 'title')).toBe(processTerm('wegziehen'))
+        expect(indexTerm('Ofenkartoffel', 'title')).toBe(processTerm('Ofenkartoffel'))
+    })
+
+    test('still drops stopwords', () => {
+        expect(indexTerm('und', 'title')).toBeNull()
     })
 })

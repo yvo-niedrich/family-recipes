@@ -1,7 +1,9 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { withPwa } from '@vite-pwa/vitepress'
-import { fuzzy, processTerm, splitIntoPage, patchSearchBox } from './search'
-import { allCategories, loadRecipes, slugify } from './recipes'
+import fs from 'node:fs'
+import path from 'node:path'
+import { compoundTerms, fuzzy, processTerm, splitIntoPage, patchSearchBox } from './search'
+import { allCategories, loadRecipes, recipesDir, slugify } from './recipes'
 
 const base = '/family-recipes/'
 const title = 'Familienrezepte'
@@ -28,6 +30,14 @@ function sidebar(): DefaultTheme.SidebarItem[] {
             ],
         },
     ]
+}
+
+// Recipe texts, the dictionary for compoundTerms()
+function recipeTexts(): string[] {
+    return fs
+        .readdirSync(recipesDir)
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => fs.readFileSync(path.join(recipesDir, f), 'utf8'))
 }
 
 export default withPwa(defineConfig({
@@ -77,9 +87,11 @@ export default withPwa(defineConfig({
             options: {
                 miniSearch: {
                     _splitIntoSections: splitIntoPage,
-                    options: { processTerm },
+                    // Index: also index compound heads in titles ("Ofenkürbis" → "kuerbis")
+                    options: { processTerm: compoundTerms(recipeTexts()) },
+                    // Query: plain processTerm (the index one only runs at build time).
                     // Exact > prefix (German compounds: "Ziege" → "Ziegenkäse") > fuzzy (typos)
-                    searchOptions: { combineWith: 'AND', fuzzy, prefix: true, weights: { prefix: 0.5, fuzzy: 0.2 }, boost: { title: 4, text: 2, titles: 1 } },
+                    searchOptions: { combineWith: 'AND', processTerm, fuzzy, prefix: true, weights: { prefix: 0.5, fuzzy: 0.2 }, boost: { title: 4, text: 2, titles: 1 } },
                 },
                 translations: {
                     button: { buttonText: 'Rezepte suchen', buttonAriaLabel: 'Rezepte durchsuchen' },

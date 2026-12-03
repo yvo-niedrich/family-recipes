@@ -90,6 +90,49 @@ export function processTerm(term: string): string | null {
 }
 
 /**
+ * Index-time term processor that also indexes the head noun of compound words
+ * in recipe titles: "Ofenkürbis" → "ofenkuerbis" + "kuerbis", so a search for
+ * "Kürbis" counts as a title match. Prefix search already covers the front
+ * ("Ziege" → "Ziegenkäse"); this covers the end.
+ *
+ * The dictionary is the recipes' own nouns (capitalized words): a title word
+ * is split only if it ends in a noun used elsewhere (≥ 4 characters, after
+ * processTerm), the longest such ending wins. Only the title field is split:
+ * in the recipe text it adds mostly noise ("Saft" → every "Zitronensaft",
+ * "Form" → every "Springform").
+ *
+ * Build-time only. VitePress also ships `miniSearch.options` to the browser,
+ * where this function can't run (it closes over the dictionary), so the query
+ * side must use `searchOptions.processTerm`.
+ */
+export function compoundTerms(texts: string[]) {
+    const SPLIT = /[\n\r\p{Z}\p{P}]+/u // MiniSearch's default tokenizer
+    const isNoun = (word: string) => /^\p{Lu}\p{Ll}/u.test(word)
+
+    const nouns = new Set<string>()
+    for (const text of texts) {
+        for (const word of text.split(SPLIT)) {
+            const term = isNoun(word) && processTerm(word)
+            if (term) nouns.add(term)
+        }
+    }
+
+    function head(word: string): string | undefined {
+        for (let i = 3; i <= word.length - 4; i++) {
+            const term = processTerm(word.slice(i))
+            if (term && term.length >= 4 && nouns.has(term)) return term
+        }
+    }
+
+    return function indexTerm(word: string, field?: string): string | string[] | null {
+        const term = processTerm(word)
+        if (!term || field !== 'title' || word.length < 8 || !isNoun(word)) return term
+        const h = head(word)
+        return h && h !== term ? [term, h] : term
+    }
+}
+
+/**
  * MiniSearch fuzzy option: how many typos a (processed) query term may have.
  *
  * Short stems are left exact: with a flat `fuzzy: 0.2`, "Ziege" → "zieg"
@@ -125,7 +168,7 @@ export function patchSearchBox() {
             'mark.value?.markRegExp(formMarkRegex(terms), { done: r })',
             `mark.value?.markRegExp(/[\\p{L}\\p{N}]+/gu, {
             filter: (_node, word) => {
-              const options = theme.value.search?.provider === 'local' && theme.value.search.options?.miniSearch?.options
+              const options = theme.value.search?.provider === 'local' && theme.value.search.options?.miniSearch?.searchOptions
               const term = options?.processTerm ? options.processTerm(word) : word.toLowerCase()
               if (term == null) return false
               if (terms.has(term)) return true

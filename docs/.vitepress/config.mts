@@ -1,6 +1,6 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { withPwa } from '@vite-pwa/vitepress'
-import { processTerm, splitIntoPage, patchSearchBox } from './search'
+import { fuzzy, processTerm, splitIntoPage, patchSearchBox } from './search'
 import { allCategories, loadRecipes, slugify } from './recipes'
 
 const base = '/family-recipes/'
@@ -78,7 +78,8 @@ export default withPwa(defineConfig({
                 miniSearch: {
                     _splitIntoSections: splitIntoPage,
                     options: { processTerm },
-                    searchOptions: { combineWith: 'AND', fuzzy: 0.2, prefix: true, boost: { title: 4, text: 2, titles: 1 } },
+                    // Exact > prefix (German compounds: "Ziege" → "Ziegenkäse") > fuzzy (typos)
+                    searchOptions: { combineWith: 'AND', fuzzy, prefix: true, weights: { prefix: 0.5, fuzzy: 0.2 }, boost: { title: 4, text: 2, titles: 1 } },
                 },
                 translations: {
                     button: { buttonText: 'Rezepte suchen', buttonAriaLabel: 'Rezepte durchsuchen' },

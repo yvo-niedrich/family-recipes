@@ -90,12 +90,27 @@ export function processTerm(term: string): string | null {
 }
 
 /**
+ * MiniSearch fuzzy option: how many typos a (processed) query term may have.
+ *
+ * Short stems are left exact: with a flat `fuzzy: 0.2`, "Ziege" → "zieg"
+ * matched "zieh" (from "ziehen lassen") and ranked a recipe without goat
+ * cheese first. Prefix search still finds compounds like "Ziegenkäse".
+ *
+ * Shipped to the browser via `toString()` like processTerm: keep it
+ * self-contained.
+ */
+export function fuzzy(term: string): number | false {
+    return term.length >= 6 ? 0.2 : false
+}
+
+/**
  * Patches VitePress's search box (VPLocalSearchBox.vue) in two places:
  *
  * - Highlighting: VitePress marks the matched index terms as raw substrings.
  *   Those are stemmed and normalized ("rot", "bet", "moehr"), so "Rote Bete"
  *   got highlighted as "[Rot]e [Bet]e" and "Möhren" not at all. Instead, mark
- *   every whole word whose processTerm() is one of the matched terms.
+ *   every whole word whose processTerm() is one of the matched terms, or a
+ *   compound ending in one ("Ofenkürbis").
  * - "Details anzeigen": splitIntoPage indexes pages without an anchor, so the
  *   result ids have no "#". VitePress assumes one (chopping off the last
  *   character of the path) and looks excerpts up by heading anchor only.
@@ -112,7 +127,11 @@ export function patchSearchBox() {
             filter: (_node, word) => {
               const options = theme.value.search?.provider === 'local' && theme.value.search.options?.miniSearch?.options
               const term = options?.processTerm ? options.processTerm(word) : word.toLowerCase()
-              return term != null && terms.has(term)
+              if (term == null) return false
+              if (terms.has(term)) return true
+              // Compounds ending in a matched term: "Ofenkürbis" for "kuerbis"
+              for (const t of terms) if (t.length >= 4 && term.endsWith(t)) return true
+              return false
             },
             done: r
           })`,
